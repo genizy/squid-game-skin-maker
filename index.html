@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Squid Game Skin Maker</title>
+</head>
+<body>
+<h1>Squid Game Skin Maker</h1>
+<p><input type="file" id="file" accept="image/png"></p>
+<p>
+<label><input type="radio" name="model" value="normal" checked> Normal</label>
+<label><input type="radio" name="model" value="slim"> Slim</label>
+</p>
+<canvas id="out" width="512" height="512"></canvas>
+<p><a id="download" download="squid-game-skin.png">Download skin</a></p>
+<script>
+var overlays = {
+  slim: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAZlBMVEUAAAADh4EBe3ABX1QARTwAbWDr4trKytXg4Orv7/T///+trbrUyMDKu7Hi1cirnZOUg3e22NUJqnkKwolSb28+VlYrOzsNEREeKSnDtlbk2pIPhmH07+rp4aYPtKADhoIBenAEoZkekia3AAAAAXRSTlMAQObYZgAAAvRJREFUeNrtlt1y2zgMhXEA0hLlONm/pnG2FXne/yWXoCQqnq5/Zrqzvcl3AcC0eAaAJIjyySeffPIRVQ3v7+9nWQH+rgDBAIOFfV1vCJzPuwDc/iiQhuPNDO4KTOPwcAkij5YQj8eo0NAoKFbJpAiZPUZhpQBpQiWaRVWTHR4HkrAGyCqllvnHn8zmMVyzABwTaWohVAPZwTACuwB8U8k5v2aUFiOEMaBwGEmaCxgpO3EcvARreAlaY818y/p7i0sIQyhGB8ExXAikUTVaWLCyevvalxoBqoDasqSyg5QAjdt+rD6/FetrqDEBcs1ULwUmfGziuomvm0ABiRLYaAIKyo5OScGtB/RtrQdfslqLFwGDo2sGkJ3obCXEErdMvmxZsWGNsGKyczgs/5idTs+Hw0ErheQrWTzOmZUMEN7sRtQLgcbzqeICVtHlNqrHpWQSpcg1nk5PT0+Hw+nl5bcXD4NjMX7dbq1rmAW5y/fv8kv4+Qx+fQkUIWdKI9MDRVsVqC9lKcXtNXK7hpuaX1gi5lnmHIv/yJJE8joPpDG7vwC7XEPdjLKSZAPd3SFIeaumYd3cQGWldN/DVuINmCZSIL26K3AmOf/LVZgS0BeY1wTYU8hCVgMSF63qxPihhLw5/tVjzrPrmklri9sfsP5ui1YK/TayeNwlb+Abu7dKLD4PSlznQaUUucm3b93/Jy9TUNVz/drKigLyMF3gfO4CxyH9XAbDOP2PJQRHoX5uKCghmkVUpgRTvfWcVktmMQckhyNJ2HIgINNI2HUByetc2ASAcQBWASM5DiRNFtbfs3TQnzdzvIRh9BIsOGAD9sBcCI5F1THF/oVXQBVq4d5AKKtAVCAleAJLQiRAVZMrQMgpeVG9iZiSW3OUC1BZaLPhogcE0oTMrQeEpkkLizmqaOwZACSy7OgyF3IvITZKvDwoBVmo3qz5Deuv8+lktmw4OM/mRFUQGu2BebCcEzrP0nlwHtRjwsvpcKgnhdOTm3tb/wHEsz8+QCjlTwAAAABJRU5ErkJggg==",
+  normal: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAZlBMVEUAAAADh4EEoZkBenADhoIPtKDKytXg4Orv7/T///+trboPhmEeKSkrOzs+VlZSb28NEREKwokJqnm22NWUg3ernZPi1cjKu7HUyMD07+rr4trDtlbk2pLp4aYAbWAARTwBX1QBe3Aqfj6XAAAAAXRSTlMAQObYZgAAAvxJREFUeNrtlt1u4zgMhXUOGVvOdmZ/22ScjkS+/0uuaUVCtmjTArOYuemHQKQU60BkIprpk08++eQWd6/Pz8+XPgd+2wCqAQarfV0Bf1vgcrkRaONLgSVPx3sneFcgL/P00RBS+mgI5XgsDq87ArENJVMiNXwINwTICxSCYlbcTVOHx4kkbAek1+qm/OtPqoWP0BSAc2YsWa3mBqYOphngEEDbpPqgquELap0rhNPMDQsBI5k6ZZ4iBNuJENzNXPWL+t+7L7VOVYw7qIHhViDP7sVqw6QGRfRBynVpp8IdhFtbc00d5Ax46fvRbJGHYmMNYpUAGQqBK28EFtwmsQYu+kXGL0NCKhu7gN+G4Et2sOeAEkmqrvpVvYZvTcAAqMLdAoemTgl6CEVKP8nXfiruWKNeMUuddW1fmJ1OT+u6+gYYAkT4qtxQgHDxYjvF5UZg5+l0agLte+WDtqdFlIRIeovz6Xw+r+vp8fGfx3BrYKX80X+F0DCr6V2+f0+/jh8/wa8P4cBmdbeOtFkmeCxpEonxPuymgRjaHtGUN7/Xg9ToTgfd0WacTJz7Yk4DDHMfG8Pw7+PdkdQo8encTwDzQia8yKZ0rQEPJA83We9gycCYUq/7ORQ0kdsAEorXDlXKTQjaDX8fPg+H0I0S0O9UtZdJG3c7+YaQTKSEPyTvsq7/tRL1QLq/Iek+3751+/9cpurul+1t2+cOaPooQ+ByGQLHKS8/dIJpXvLPC6EGDo++QSC1mBUIFEuGmnt6FR7GH9ECkJyOJGGtH1AyzzF9S2A4XQCYJ4AY/QDnKUZLwZi/vOeamkCEMM0RgtUAvALrjzfwRg6suM+5xPbAHIQ71K3eLwhyFSgO5Iw4QH+dEyDVLb0KErnkuO8jiVjy6BucHXivB+Qhnu+wtXHsOSA8Ly6UNnWoAlD0E0BBQjV1vNUFHSGUHSm1YVdq7fVg1IeGjet8Opm1DWvw1PsBByFe7N160PqEwVNqfLwebG3C42ldz+etcYjhva3/AjqLYr0Z/bCdAAAAAElFTkSuQmCC"
+};
+var images = {};
+var loaded = 0;
+var skin = null;
+var out = document.getElementById("out");
+var octx = out.getContext("2d");
+var work = document.createElement("canvas");
+work.width = 64;
+work.height = 64;
+var wctx = work.getContext("2d");
+var link = document.getElementById("download");
+
+function render() {
+  wctx.clearRect(0, 0, 64, 64);
+  if (skin) {
+    wctx.drawImage(skin, 0, 0);
+  }
+  var model = document.querySelector('input[name="model"]:checked').value;
+  if (images[model]) {
+    wctx.drawImage(images[model], 0, 0);
+  }
+  octx.imageSmoothingEnabled = false;
+  octx.clearRect(0, 0, 512, 512);
+  octx.drawImage(work, 0, 0, 512, 512);
+  link.href = work.toDataURL("image/png");
+}
+
+Object.keys(overlays).forEach(function (key) {
+  var img = new Image();
+  img.onload = function () {
+    images[key] = img;
+    loaded++;
+    if (loaded === 2) {
+      render();
+    }
+  };
+  img.src = overlays[key];
+});
+
+document.getElementById("file").addEventListener("change", function (e) {
+  var f = e.target.files[0];
+  if (!f) {
+    return;
+  }
+  var img = new Image();
+  img.onload = function () {
+    skin = img;
+    render();
+  };
+  img.src = URL.createObjectURL(f);
+});
+
+Array.prototype.forEach.call(document.querySelectorAll('input[name="model"]'), function (r) {
+  r.addEventListener("change", render);
+});
+</script>
+</body>
+</html>
