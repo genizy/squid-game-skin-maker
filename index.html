@@ -6,11 +6,17 @@
 </head>
 <body>
 <h1>Squid Game Skin Maker</h1>
-<p><input type="file" id="file" accept="image/png"></p>
 <p>
-<label><input type="radio" name="model" value="normal" checked> Normal</label>
+<input type="text" id="name" placeholder="Minecraft username">
+<button id="go">Go</button>
+</p>
+<p>Or upload a skin: <input type="file" id="file" accept="image/png"></p>
+<p>
+<label><input type="radio" name="model" value="auto" checked> Auto</label>
+<label><input type="radio" name="model" value="normal"> Normal</label>
 <label><input type="radio" name="model" value="slim"> Slim</label>
 </p>
+<p id="status"></p>
 <canvas id="out" width="512" height="512"></canvas>
 <p><a id="download" download="squid-game-skin.png">Download skin</a></p>
 <script>
@@ -19,56 +25,156 @@ var overlays = {
   normal: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAZlBMVEUAAAADh4EEoZkBenADhoIPtKDKytXg4Orv7/T///+trboPhmEeKSkrOzs+VlZSb28NEREKwokJqnm22NWUg3ernZPi1cjKu7HUyMD07+rr4trDtlbk2pLp4aYAbWAARTwBX1QBe3Aqfj6XAAAAAXRSTlMAQObYZgAAAvxJREFUeNrtlt1u4zgMhXUOGVvOdmZ/22ScjkS+/0uuaUVCtmjTArOYuemHQKQU60BkIprpk08++eQWd6/Pz8+XPgd+2wCqAQarfV0Bf1vgcrkRaONLgSVPx3sneFcgL/P00RBS+mgI5XgsDq87ArENJVMiNXwINwTICxSCYlbcTVOHx4kkbAek1+qm/OtPqoWP0BSAc2YsWa3mBqYOphngEEDbpPqgquELap0rhNPMDQsBI5k6ZZ4iBNuJENzNXPWL+t+7L7VOVYw7qIHhViDP7sVqw6QGRfRBynVpp8IdhFtbc00d5Ax46fvRbJGHYmMNYpUAGQqBK28EFtwmsQYu+kXGL0NCKhu7gN+G4Et2sOeAEkmqrvpVvYZvTcAAqMLdAoemTgl6CEVKP8nXfiruWKNeMUuddW1fmJ1OT+u6+gYYAkT4qtxQgHDxYjvF5UZg5+l0agLte+WDtqdFlIRIeovz6Xw+r+vp8fGfx3BrYKX80X+F0DCr6V2+f0+/jh8/wa8P4cBmdbeOtFkmeCxpEonxPuymgRjaHtGUN7/Xg9ToTgfd0WacTJz7Yk4DDHMfG8Pw7+PdkdQo8encTwDzQia8yKZ0rQEPJA83We9gycCYUq/7ORQ0kdsAEorXDlXKTQjaDX8fPg+H0I0S0O9UtZdJG3c7+YaQTKSEPyTvsq7/tRL1QLq/Iek+3751+/9cpurul+1t2+cOaPooQ+ByGQLHKS8/dIJpXvLPC6EGDo++QSC1mBUIFEuGmnt6FR7GH9ECkJyOJGGtH1AyzzF9S2A4XQCYJ4AY/QDnKUZLwZi/vOeamkCEMM0RgtUAvALrjzfwRg6suM+5xPbAHIQ71K3eLwhyFSgO5Iw4QH+dEyDVLb0KErnkuO8jiVjy6BucHXivB+Qhnu+wtXHsOSA8Ly6UNnWoAlD0E0BBQjV1vNUFHSGUHSm1YVdq7fVg1IeGjet8Opm1DWvw1PsBByFe7N160PqEwVNqfLwebG3C42ldz+etcYjhva3/AjqLYr0Z/bCdAAAAAElFTkSuQmCC"
 };
 var images = {};
-var loaded = 0;
 var skin = null;
+var hint = null;
 var out = document.getElementById("out");
 var octx = out.getContext("2d");
 var work = document.createElement("canvas");
 work.width = 64;
 work.height = 64;
-var wctx = work.getContext("2d");
+var wctx = work.getContext("2d", { willReadFrequently: true });
 var link = document.getElementById("download");
+var status = document.getElementById("status");
+
+function loadImage(src, cors) {
+  return new Promise(function (resolve, reject) {
+    var img = new Image();
+    if (cors) {
+      img.crossOrigin = "anonymous";
+    }
+    img.onload = function () { resolve(img); };
+    img.onerror = function () { reject(new Error("load failed")); };
+    img.src = src;
+  });
+}
+
+function flipCopy(ctx, img, sx, sy, w, h, dx, dy) {
+  ctx.save();
+  ctx.translate(dx + w, dy);
+  ctx.scale(-1, 1);
+  ctx.drawImage(img, sx, sy, w, h, 0, 0, w, h);
+  ctx.restore();
+}
+
+function mirrorLimb(ctx, img, sx, sy, dx, dy) {
+  flipCopy(ctx, img, sx + 4, sy, 4, 4, dx + 4, dy);
+  flipCopy(ctx, img, sx + 8, sy, 4, 4, dx + 8, dy);
+  flipCopy(ctx, img, sx + 4, sy + 4, 4, 12, dx + 4, dy + 4);
+  flipCopy(ctx, img, sx + 12, sy + 4, 4, 12, dx + 12, dy + 4);
+  flipCopy(ctx, img, sx, sy + 4, 4, 12, dx + 8, dy + 4);
+  flipCopy(ctx, img, sx + 8, sy + 4, 4, 12, dx, dy + 4);
+}
+
+function normalize(img) {
+  var c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 64;
+  var x = c.getContext("2d", { willReadFrequently: true });
+  x.drawImage(img, 0, 0);
+  if (img.height < 64) {
+    mirrorLimb(x, img, 0, 16, 16, 48);
+    mirrorLimb(x, img, 40, 16, 32, 48);
+  }
+  x.getImageData(0, 0, 1, 1);
+  return c;
+}
+
+function isSlim(c) {
+  var data = c.getContext("2d").getImageData(54, 20, 2, 12).data;
+  for (var i = 3; i < data.length; i += 4) {
+    if (data[i] !== 0) {
+      return false;
+    }
+  }
+  return true;
+}
 
 function render() {
+  if (!skin) {
+    return;
+  }
+  var choice = document.querySelector('input[name="model"]:checked').value;
+  var slim = choice === "auto" ? (hint !== null ? hint : isSlim(skin)) : choice === "slim";
   wctx.clearRect(0, 0, 64, 64);
-  if (skin) {
-    wctx.drawImage(skin, 0, 0);
-  }
-  var model = document.querySelector('input[name="model"]:checked').value;
-  if (images[model]) {
-    wctx.drawImage(images[model], 0, 0);
-  }
+  wctx.drawImage(skin, 0, 0);
+  wctx.drawImage(images[slim ? "slim" : "normal"], 0, 0);
   octx.imageSmoothingEnabled = false;
   octx.clearRect(0, 0, 512, 512);
   octx.drawImage(work, 0, 0, 512, 512);
   link.href = work.toDataURL("image/png");
+  status.textContent = "Model: " + (slim ? "slim" : "normal") + (choice === "auto" ? " (auto-detected)" : "");
 }
 
-Object.keys(overlays).forEach(function (key) {
-  var img = new Image();
-  img.onload = function () {
-    images[key] = img;
-    loaded++;
-    if (loaded === 2) {
+async function tryUrl(url) {
+  var img = await loadImage(url, true);
+  return normalize(img);
+}
+
+async function playerdbUrl(name) {
+  var res = await fetch("https://playerdb.co/api/player/minecraft/" + encodeURIComponent(name));
+  var json = await res.json();
+  return json.data.player.skin_texture;
+}
+
+async function mojangSkin(name) {
+  var r1 = await fetch("https://api.mojang.com/users/profiles/minecraft/" + encodeURIComponent(name));
+  var p = await r1.json();
+  var r2 = await fetch("https://sessionserver.mojang.com/session/minecraft/profile/" + p.id);
+  var prof = await r2.json();
+  var tex = JSON.parse(atob(prof.properties[0].value)).textures.SKIN;
+  var c = await tryUrl(tex.url.replace("http://", "https://"));
+  hint = !!(tex.metadata && tex.metadata.model === "slim");
+  return c;
+}
+
+async function run() {
+  var name = document.getElementById("name").value.trim();
+  if (!name) {
+    return;
+  }
+  status.textContent = "Loading...";
+  var enc = encodeURIComponent(name);
+  var getters = [
+    function () { return mojangSkin(name); },
+    function () { return tryUrl("https://crafthead.net/skin/" + enc); },
+    function () { return playerdbUrl(name).then(tryUrl); },
+    function () { return tryUrl("https://mc-heads.net/skin/" + enc); },
+    function () { return tryUrl("https://minotar.net/skin/" + enc); },
+    function () { return tryUrl("https://crafatar.com/skins/" + enc); }
+  ];
+  for (var i = 0; i < getters.length; i++) {
+    try {
+      hint = null;
+      skin = await getters[i]();
       render();
-    }
-  };
-  img.src = overlays[key];
-});
+      return;
+    } catch (e) {}
+  }
+  status.textContent = "Could not load that skin. Check the username or upload the skin file instead.";
+}
 
 document.getElementById("file").addEventListener("change", function (e) {
   var f = e.target.files[0];
   if (!f) {
     return;
   }
-  var img = new Image();
-  img.onload = function () {
-    skin = img;
+  loadImage(URL.createObjectURL(f), false).then(function (img) {
+    hint = null;
+    skin = normalize(img);
     render();
-  };
-  img.src = URL.createObjectURL(f);
+  });
 });
 
+Promise.all(Object.keys(overlays).map(function (k) {
+  return loadImage(overlays[k], false).then(function (img) { images[k] = img; });
+}));
+
+document.getElementById("go").addEventListener("click", run);
+document.getElementById("name").addEventListener("keydown", function (e) {
+  if (e.key === "Enter") {
+    run();
+  }
+});
 Array.prototype.forEach.call(document.querySelectorAll('input[name="model"]'), function (r) {
   r.addEventListener("change", render);
 });
